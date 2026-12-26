@@ -1,8 +1,9 @@
 import { Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { EventEmitter2, OnEvent } from '@nestjs/event-emitter';
-import { BitcoinRpcClient } from '../bitcoin/bitcoin-rpc.client';
+import { BitcoinRpcClient, BlockchainInfo } from '../bitcoin/bitcoin-rpc.client';
 import { BitcoinZmqService, SequenceNotification } from '../bitcoin/bitcoin-zmq.service';
+import { chainProblem, genesisProblem } from '../bitcoin/chain-identity';
 import { decodeRawTransaction } from '../bitcoin/raw-transaction';
 import { AppConfiguration } from '../config/configuration';
 import { BitcoinBlock, parseWitnessScript } from '../protocol';
@@ -16,13 +17,6 @@ import { IndexerStore } from './indexer.store';
 import { MempoolService } from './mempool.service';
 import { ReorgService } from './reorg.service';
 import { SyncStatusService } from './sync-status.service';
-
-const CORE_CHAINS: Record<AppConfiguration['network'], string[]> = {
-  mainnet: ['main'],
-  testnet3: ['test'],
-  signet: ['signet'],
-  regtest: ['regtest'],
-};
 
 export function checkpointMatchesCoreTip(
   checkpoint: {
@@ -73,7 +67,9 @@ export class IndexerCoordinator implements OnApplicationBootstrap, OnModuleDestr
       return;
     }
     const info = await this.rpc.getBlockchainInfo();
-    this.assertNetwork(info.chain);
+    this.assertNetwork(info);
+    const problem = genesisProblem(this.network, await this.rpc.getBlockHash(0));
+    if (problem) throw new Error(problem);
     this.status.patch({ initialized: true, nodeHeight: info.blocks });
     this.zmq.start();
     this.patchLeadership(await this.lease.start());
@@ -99,7 +95,7 @@ export class IndexerCoordinator implements OnApplicationBootstrap, OnModuleDestr
       this.patchLeadership(handle);
       this.status.patch({ syncing: true, lastError: null });
       const info = await this.rpc.getBlockchainInfo();
-      this.assertNetwork(info.chain);
+      this.assertNetwork(info);
       if (!(await this.store.getCheckpoint())) {
         const boundary =
           this.store.startHeight > 0
@@ -323,10 +319,9 @@ export class IndexerCoordinator implements OnApplicationBootstrap, OnModuleDestr
     }
   }
 
-  private assertNetwork(chain: string): void {
-    if (!CORE_CHAINS[this.network].includes(chain)) {
-      throw new Error(`Bitcoin Core chain ${chain} does not match WITNESS_NETWORK=${this.network}`);
-    }
+  private assertNetwork(info: BlockchainInfo): void {
+    const problem = chainProblem(this.network, info);
+    if (problem) throw new Error(problem);
   }
 
   private patchLeadership(handle: IndexerLeaseHandle | null): void {

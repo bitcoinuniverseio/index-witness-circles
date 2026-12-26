@@ -10,9 +10,11 @@ import { WitnessStateEngine } from '../src/protocol';
 
 const TIP_HEIGHT = 840_001;
 const INDEXED_HASH = '11'.repeat(32);
+const REGTEST_GENESIS = '0f9188f13cb7b2c71f2a335e3a4fc328bf5beb436012afca590b1a11466e2206';
 
 function queryService(input: {
   nodeHash?: string;
+  genesisHash?: string;
   runtime?: Partial<SyncStatusSnapshot>;
   dataSource?: DataSource;
 }): WitnessQueryService {
@@ -23,9 +25,11 @@ function queryService(input: {
     } as unknown as DataSource);
   const rpc = {
     getBlockchainInfo: jest.fn().mockResolvedValue({
+      chain: 'regtest',
       blocks: TIP_HEIGHT,
       bestblockhash: input.nodeHash ?? INDEXED_HASH,
     }),
+    getBlockHash: jest.fn().mockResolvedValue(input.genesisHash ?? REGTEST_GENESIS),
   } as unknown as BitcoinRpcClient;
   const store = {
     startHeight: 0,
@@ -74,6 +78,14 @@ function queryService(input: {
 }
 
 describe('WitnessQueryService status', () => {
+  it('is never synced against a node of another chain', async () => {
+    await expect(queryService({ genesisHash: '00'.repeat(32) }).status()).resolves.toMatchObject({
+      synced: false,
+      nodeError: expect.stringContaining('another first block'),
+      genesisHash: '00'.repeat(32),
+    });
+  });
+
   it('reports synced only when the checkpoint matches the active Bitcoin Core tip', async () => {
     await expect(queryService({}).status()).resolves.toMatchObject({
       indexedHeight: TIP_HEIGHT,

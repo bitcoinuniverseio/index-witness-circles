@@ -18,7 +18,7 @@ Collection routes accept `limit`, normally 1 through 200, and an opaque `cursor`
 
 ## Core routes
 
-`GET /v1/witness/status` returns network, versions, Core and checkpoint heights, lag, state root, mempool counts, and authoritative object counts.
+`GET /v1/witness/status` returns network, the first block of the chain (`genesisHash`), the challenge on Signet (`signetChallenge`), versions, Core and checkpoint heights, lag, state root, mempool counts, and authoritative object counts.
 
 `GET /v1/witness/circles` filters by confirmation state, participant count, context hash, and order. `GET /circles/:txid` returns Circle, members, lineage edges, Bitcoin transaction summary, and live confirmation count.
 
