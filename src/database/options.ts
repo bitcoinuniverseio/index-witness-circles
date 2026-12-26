@@ -4,6 +4,8 @@ import { ENTITIES } from './entities';
 import { InitWitnessV1_1796083200000 } from './migrations/1796083200000-init-witness-v1';
 import { HardenWitnessState1796083201000 } from './migrations/1796083201000-harden-witness-state';
 
+const LOCAL_HOSTS = new Set(['127.0.0.1', '::1', 'localhost']);
+
 export function databaseOptions(config: Pick<AppConfiguration, 'database'>): DataSourceOptions {
   const shared = {
     port: config.database.port,
@@ -29,6 +31,13 @@ export function databaseOptions(config: Pick<AppConfiguration, 'database'>): Dat
     migrationsTableName: 'typeorm_migrations',
     synchronize: false,
     logging: false,
-    extra: { connectionLimit: config.database.poolSize },
+    extra: {
+      connectionLimit: config.database.poolSize,
+      // MySQL hands out the key for a password login without TLS. On another machine someone
+      // on the way could swap it, so that needs MYSQL_SSL. On this machine nobody is on the way.
+      allowPublicKeyRetrieval:
+        !config.database.ssl &&
+        [config.database.host, ...config.database.readHosts].every((host) => LOCAL_HOSTS.has(host)),
+    },
   };
 }

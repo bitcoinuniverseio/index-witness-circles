@@ -113,6 +113,8 @@ Bitcoin satoshi amounts are serialized as decimal strings when the database or T
 
 Multiple instances may share one primary database. Exactly one instance holds the authoritative-ingester lease. The fencing token is checked inside every state-changing database transaction. Standby instances continue serving reads and attempt leadership after lease expiry.
 
+MySQL on another machine needs `MYSQL_SSL=true`. Without it, a login with `caching_sha2_password`, MySQL's default, is refused. On the same machine it works without TLS.
+
 Set `MYSQL_READ_HOSTS` to a comma-separated host list to enable TypeORM query replicas. Authoritative ingestion, migrations, lease changes, checkpoints, and repair work always target the primary. Read replicas may be briefly stale and must never drive validation or signing decisions.
 
 ## Validation boundary
