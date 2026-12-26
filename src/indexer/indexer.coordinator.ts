@@ -239,6 +239,10 @@ export class IndexerCoordinator implements OnApplicationBootstrap, OnModuleDestr
       for (const circle of result.circles) this.events.emit('witness.circle', circle);
       for (const closure of result.closures) this.events.emit('witness.lineage.closed', closure);
       checkpoint = (await this.store.getCheckpoint()) ?? checkpoint;
+      // Leaves the disks of the node to live readers while old blocks are read. Never slows the tip.
+      if (this.config.catchUpPauseMs > 0 && targetHeight - height > this.config.confirmations) {
+        await new Promise((resolve) => setTimeout(resolve, this.config.catchUpPauseMs));
+      }
     }
   }
 

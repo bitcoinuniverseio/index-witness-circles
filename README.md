@@ -73,6 +73,8 @@ Never expose Bitcoin RPC to the public internet. Use unique strong RPC and datab
 
 `WITNESS_NETWORK` must be `mainnet`, `signet`, or `regtest`. The parser can classify all four assigned protocol network bytes for deterministic observation, but this release fails startup for testnet3 deployments.
 
+`INDEXER_CATCH_UP_PAUSE_MS` waits that long after every old block while the index is catching up, so that a busy node keeps its disks for live readers. The last blocks before the tip are never slowed. The default is 0.
+
 `INDEXER_START_HEIGHT` is a trust boundary. A deployment starting above zero can verify and continue WITC lineages created after that height, but it cannot discover earlier protocol history without replaying from an earlier boundary. Public authoritative deployments should use the protocol activation height once that height is assigned.
 
 The indexer follows the node's best chain at one confirmation. `INDEXER_CONFIRMATIONS` is the display threshold for a settled Circle and does not delay authoritative indexing.

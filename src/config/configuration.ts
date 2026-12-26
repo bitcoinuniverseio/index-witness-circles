@@ -86,6 +86,7 @@ export interface AppConfiguration {
     enabled: boolean;
     startHeight: number;
     blockPollMs: number;
+    catchUpPauseMs: number;
     mempoolPollMs: number;
     confirmations: number;
     leaseTtlMs: number;
@@ -198,6 +199,7 @@ export function configuration(): AppConfiguration {
       enabled: bool('INDEXER_ENABLED', true),
       startHeight: integer('INDEXER_START_HEIGHT', 0),
       blockPollMs: integer('INDEXER_BLOCK_POLL_MS', 10_000, 1_000),
+      catchUpPauseMs: integer('INDEXER_CATCH_UP_PAUSE_MS', 0, 0, 60_000),
       mempoolPollMs: integer('INDEXER_MEMPOOL_POLL_MS', 15_000, 1_000),
       confirmations,
       leaseTtlMs,
