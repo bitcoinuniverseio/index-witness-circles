@@ -7,6 +7,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { DataSource, In } from 'typeorm';
 import { BitcoinRpcClient, BitcoinRpcError } from '../bitcoin/bitcoin-rpc.client';
+import { chainProblem, genesisProblem } from '../bitcoin/chain-identity';
 import { decodeRawTransaction } from '../bitcoin/raw-transaction';
 import { AppConfiguration } from '../config/configuration';
 import {
@@ -63,13 +64,6 @@ interface TimeCursor {
   time: string;
   txid: string;
 }
-
-const CORE_CHAIN_BY_NETWORK: Record<AppConfiguration['network'], string> = {
-  mainnet: 'main',
-  testnet3: 'test',
-  signet: 'signet',
-  regtest: 'regtest',
-};
 
 function encodeCursor(value: Record<string, unknown>): string {
   return Buffer.from(JSON.stringify(value)).toString('base64url');
@@ -191,8 +185,14 @@ export class WitnessQueryService {
     let nodeHeight: number | null = null;
     let nodeHash: string | null = null;
     let nodeError: string | null = null;
+    let genesisHash: string | null = null;
+    let signetChallenge: string | null = null;
     try {
       const info = await this.rpc.getBlockchainInfo();
+      genesisHash = await this.rpc.getBlockHash(0);
+      signetChallenge = info.signet_challenge ?? null;
+      nodeError =
+        chainProblem(this.networkName, info) ?? genesisProblem(this.networkName, genesisHash);
       nodeHeight = info.blocks;
       nodeHash = info.bestblockhash;
     } catch (error) {
@@ -205,6 +205,7 @@ export class WitnessQueryService {
       runtime.ready &&
       !runtime.syncing &&
       runtime.lastError === null &&
+      nodeError === null &&
       nodeHeight !== null &&
       nodeHash !== null &&
       indexedHeight === nodeHeight &&
@@ -217,6 +218,8 @@ export class WitnessQueryService {
       parserVersion: PARSER_VERSION,
       network: this.networkName,
       networkByte: NETWORK_BY_NAME[this.networkName],
+      genesisHash,
+      signetChallenge,
       startHeight: this.store.startHeight,
       indexedHeight,
       indexedHash,
@@ -1301,7 +1304,7 @@ export class WitnessQueryService {
   private assertSafetyCore(info: Awaited<ReturnType<BitcoinRpcClient['getBlockchainInfo']>>): void {
     if (
       info.initialblockdownload ||
-      info.chain !== CORE_CHAIN_BY_NETWORK[this.networkName] ||
+      chainProblem(this.networkName, info) !== null ||
       !Number.isInteger(info.blocks) ||
       !/^[0-9a-f]{64}$/.test(info.bestblockhash)
     ) {

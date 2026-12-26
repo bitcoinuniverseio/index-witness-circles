@@ -72,6 +72,7 @@ export interface BlockchainInfo {
   bestblockhash: string;
   initialblockdownload: boolean;
   pruned: boolean;
+  signet_challenge?: string;
 }
 
 export interface RawMempoolEntry {
